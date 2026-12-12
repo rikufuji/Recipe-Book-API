@@ -3,6 +3,7 @@
 Run locally with:  uvicorn app.main:app --reload
 Interactive docs:  http://127.0.0.1:8000/docs
 """
+
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
@@ -15,7 +16,7 @@ from .database import Base, engine, get_db
 from .errors import register_error_handlers
 from .routers import ingredients, meal_plans, recipes
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 
 @asynccontextmanager
@@ -46,9 +47,18 @@ Every error body has a `detail` message; validation errors add an `errors` list.
 """
 
 TAGS = [
-    {"name": "Recipes", "description": "The primary resource: recipes and their ingredient lines."},
-    {"name": "Ingredients", "description": "Reusable ingredient catalogue used by recipes."},
-    {"name": "Meal plans", "description": "Recipes scheduled on dates, plus the shopping list."},
+    {
+        "name": "Recipes",
+        "description": "The primary resource: recipes and their ingredient lines.",
+    },
+    {
+        "name": "Ingredients",
+        "description": "Reusable ingredient catalogue used by recipes.",
+    },
+    {
+        "name": "Meal plans",
+        "description": "Recipes scheduled on dates, plus the shopping list.",
+    },
 ]
 
 app = FastAPI(
