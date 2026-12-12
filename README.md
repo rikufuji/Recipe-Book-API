@@ -45,7 +45,8 @@ Pipeline file: [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)
 ### What the pipeline does
 
 ```
-Push to main ─► Test (pytest) ─► Build Docker image + smoke test ─► Push image to GHCR ─► Deploy to Render ─► Health check /health
+Push to main → Test (pytest) → Build Docker image + smoke test
+            → Push image to GHCR → Deploy to Render → Health check /health
 ```
 
 | Stage | Job | What happens | Stops the pipeline if... |
