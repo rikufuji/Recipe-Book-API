@@ -1,0 +1,2257 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Recipe Book API",
+    "description": "\nA RESTful API for keeping a personal recipe book: build an **ingredient**\ncatalogue, write **recipes** that use those ingredients, and schedule recipes\nin **meal plans**. A shopping list can be generated for any date range.\n\nAll endpoints live under **/api/v1** and exchange JSON.\n\n### Typical flow\n1. `POST /ingredients` for each ingredient you use.\n2. `POST /recipes` with `ingredients: [{ingredient_id, quantity, unit}]`.\n3. `POST /meal-plans` to schedule a recipe on a date.\n4. `GET /meal-plans/shopping-list?date_from=...&date_to=...` to shop.\n\n### Errors\nEvery error body has a `detail` message; validation errors add an `errors` list.\n* **400** - invalid input: `{\"detail\": \"Validation failed\", \"errors\": [{\"location\": \"body\", \"field\": \"title\", \"message\": \"Field required\"}]}`\n* **404** - `{\"detail\": \"Recipe with id 99 not found\"}`\n* **409** - conflict with existing data: `{\"detail\": \"Ingredient 3 is used by 2 recipe(s) and cannot be deleted\"}`\n",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/recipes": {
+      "post": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Create a recipe",
+        "description": "Add a recipe with its ingredient lines. Only `title` is required.\n\nEvery `ingredient_id` must already exist (create ingredients first).",
+        "operationId": "create_recipe_api_v1_recipes_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "List recipes",
+        "description": "Return recipes, optionally filtered and paginated.",
+        "operationId": "list_recipes_api_v1_recipes_get",
+        "parameters": [
+          {
+            "name": "difficulty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Difficulty"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by difficulty",
+              "title": "Difficulty"
+            },
+            "description": "Filter by difficulty"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Substring match on title",
+              "title": "Search"
+            },
+            "description": "Substring match on title"
+          },
+          {
+            "name": "ingredient_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only recipes that use this ingredient",
+              "title": "Ingredient Id"
+            },
+            "description": "Only recipes that use this ingredient"
+          },
+          {
+            "name": "max_minutes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only recipes whose prep + cook time is at most this many minutes",
+              "title": "Max Minutes"
+            },
+            "description": "Only recipes whose prep + cook time is at most this many minutes"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Page size",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Page size"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Items to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Items to skip"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recipes/{recipe_id}": {
+      "get": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Get one recipe",
+        "description": "Return a single recipe, including its ingredient lines.",
+        "operationId": "get_recipe_api_v1_recipes__recipe_id__get",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recipe not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Recipe with id 99 not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Update a recipe",
+        "description": "Replace a recipe and its ingredient list. Send the full object, as with any PUT.",
+        "operationId": "update_recipe_api_v1_recipes__recipe_id__put",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recipe not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Recipe with id 99 not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Recipes"
+        ],
+        "summary": "Delete a recipe",
+        "description": "Delete a recipe and its ingredient lines. Fails with 409 while it is in a meal plan.",
+        "operationId": "delete_recipe_api_v1_recipes__recipe_id__delete",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Recipe Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recipe not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Recipe with id 99 not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with existing data.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Recipe 4 is used in 1 meal plan(s) and cannot be deleted"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingredients": {
+      "post": {
+        "tags": [
+          "Ingredients"
+        ],
+        "summary": "Create an ingredient",
+        "description": "Add an ingredient to the catalogue. Names are unique (case-insensitive).",
+        "operationId": "create_ingredient_api_v1_ingredients_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngredientCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngredientRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with existing data.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "An ingredient named 'Garlic' already exists"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Ingredients"
+        ],
+        "summary": "List ingredients",
+        "description": "Return ingredients (A-Z by name), optionally filtered and paginated.",
+        "operationId": "list_ingredients_api_v1_ingredients_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/IngredientCategory"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by category",
+              "title": "Category"
+            },
+            "description": "Filter by category"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Substring match on name",
+              "title": "Search"
+            },
+            "description": "Substring match on name"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Page size",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Page size"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Items to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Items to skip"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngredientList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingredients/{ingredient_id}": {
+      "get": {
+        "tags": [
+          "Ingredients"
+        ],
+        "summary": "Get one ingredient",
+        "description": "Return a single ingredient by its id.",
+        "operationId": "get_ingredient_api_v1_ingredients__ingredient_id__get",
+        "parameters": [
+          {
+            "name": "ingredient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ingredient Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngredientRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ingredient not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Ingredient with id 99 not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Ingredients"
+        ],
+        "summary": "Update an ingredient",
+        "description": "Replace an ingredient's fields. Send the full object, as with any PUT.",
+        "operationId": "update_ingredient_api_v1_ingredients__ingredient_id__put",
+        "parameters": [
+          {
+            "name": "ingredient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ingredient Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngredientUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngredientRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ingredient not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Ingredient with id 99 not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with existing data.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "An ingredient named 'Garlic' already exists"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Ingredients"
+        ],
+        "summary": "Delete an ingredient",
+        "description": "Delete an ingredient. Fails with 409 while any recipe still uses it.",
+        "operationId": "delete_ingredient_api_v1_ingredients__ingredient_id__delete",
+        "parameters": [
+          {
+            "name": "ingredient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ingredient Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ingredient not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Ingredient with id 99 not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request conflicts with existing data.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Ingredient 3 is used by 2 recipe(s) and cannot be deleted"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-plans": {
+      "post": {
+        "tags": [
+          "Meal plans"
+        ],
+        "summary": "Create a meal plan entry",
+        "description": "Schedule a recipe for a date and meal. `recipe_id` must already exist.",
+        "operationId": "create_meal_plan_api_v1_meal_plans_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MealPlanCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Meal plans"
+        ],
+        "summary": "List meal plan entries",
+        "description": "Return planned meals (oldest date first), optionally filtered and paginated.",
+        "operationId": "list_meal_plans_api_v1_meal_plans_get",
+        "parameters": [
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Earliest date, inclusive (YYYY-MM-DD)",
+              "title": "Date From"
+            },
+            "description": "Earliest date, inclusive (YYYY-MM-DD)"
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Latest date, inclusive (YYYY-MM-DD)",
+              "title": "Date To"
+            },
+            "description": "Latest date, inclusive (YYYY-MM-DD)"
+          },
+          {
+            "name": "meal_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MealType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by meal",
+              "title": "Meal Type"
+            },
+            "description": "Filter by meal"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Page size",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Page size"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Items to skip",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Items to skip"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-plans/shopping-list": {
+      "get": {
+        "tags": [
+          "Meal plans"
+        ],
+        "summary": "Get a shopping list for a date range",
+        "description": "Total up every ingredient needed for the meals planned in the date range.\n\nAmounts are scaled to the servings planned and grouped by ingredient and unit.",
+        "operationId": "get_shopping_list_api_v1_meal_plans_shopping_list_get",
+        "parameters": [
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First day, inclusive (YYYY-MM-DD)",
+              "title": "Date From"
+            },
+            "description": "First day, inclusive (YYYY-MM-DD)"
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last day, inclusive (YYYY-MM-DD)",
+              "title": "Date To"
+            },
+            "description": "Last day, inclusive (YYYY-MM-DD)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShoppingList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-plans/{plan_id}": {
+      "get": {
+        "tags": [
+          "Meal plans"
+        ],
+        "summary": "Get one meal plan entry",
+        "description": "Return a single meal plan entry by its id.",
+        "operationId": "get_meal_plan_api_v1_meal_plans__plan_id__get",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Plan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Meal plan not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Meal plan with id 99 not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Meal plans"
+        ],
+        "summary": "Update a meal plan entry",
+        "description": "Replace a meal plan entry. Send the full object, as with any PUT.",
+        "operationId": "update_meal_plan_api_v1_meal_plans__plan_id__put",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Plan Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MealPlanUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MealPlanRead"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Meal plan not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Meal plan with id 99 not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Meal plans"
+        ],
+        "summary": "Delete a meal plan entry",
+        "description": "Delete a meal plan entry. Returns an empty 204 response on success.",
+        "operationId": "delete_meal_plan_api_v1_meal_plans__plan_id__delete",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Plan Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Invalid input: missing or malformed field, bad query parameter, malformed JSON, or a reference to an id that does not exist.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Validation failed",
+                  "errors": [
+                    {
+                      "location": "body",
+                      "field": "title",
+                      "message": "Field required"
+                    }
+                  ]
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Meal plan not found.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Meal plan with id 99 not found"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Difficulty": {
+        "type": "string",
+        "enum": [
+          "easy",
+          "medium",
+          "hard"
+        ],
+        "title": "Difficulty",
+        "description": "How hard a recipe is to cook."
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "examples": [
+              "Recipe with id 99 not found"
+            ]
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors",
+            "description": "Only present on 400 validation errors: one entry per invalid field."
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse",
+        "description": "Standard error body used by every 400, 404 and 409 response."
+      },
+      "FieldError": {
+        "properties": {
+          "location": {
+            "type": "string",
+            "title": "Location",
+            "description": "Where the bad value was: body, query or path.",
+            "examples": [
+              "body"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "title": "Field",
+            "description": "Name of the invalid field.",
+            "examples": [
+              "title"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "What is wrong with it.",
+            "examples": [
+              "Field required"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "location",
+          "field",
+          "message"
+        ],
+        "title": "FieldError",
+        "description": "One invalid field inside a 400 response."
+      },
+      "IngredientCategory": {
+        "type": "string",
+        "enum": [
+          "produce",
+          "dairy",
+          "meat_seafood",
+          "grains",
+          "pantry",
+          "spices",
+          "other"
+        ],
+        "title": "IngredientCategory",
+        "description": "Grocery-aisle style grouping used to sort shopping lists."
+      },
+      "IngredientCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "examples": [
+              "Spaghetti"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/IngredientCategory",
+            "default": "other",
+            "examples": [
+              "grains"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "IngredientCreate",
+        "description": "Body for POST /api/v1/ingredients."
+      },
+      "IngredientList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IngredientRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total ingredients matching the filters.",
+            "examples": [
+              12
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "examples": [
+              20
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "examples": [
+              0
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "IngredientList",
+        "description": "Paginated list of ingredients."
+      },
+      "IngredientRead": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "examples": [
+              "Spaghetti"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/IngredientCategory",
+            "default": "other",
+            "examples": [
+              "grains"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "examples": [
+              1
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "id"
+        ],
+        "title": "IngredientRead",
+        "description": "Ingredient as returned by the API."
+      },
+      "IngredientUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "examples": [
+              "Spaghetti"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/IngredientCategory",
+            "default": "other",
+            "examples": [
+              "grains"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "IngredientUpdate",
+        "description": "Body for PUT /api/v1/ingredients/{id} (full replace)."
+      },
+      "MealPlanCreate": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Day of the meal (YYYY-MM-DD).",
+            "examples": [
+              "2026-12-01"
+            ]
+          },
+          "meal_type": {
+            "$ref": "#/components/schemas/MealType",
+            "examples": [
+              "dinner"
+            ]
+          },
+          "recipe_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Recipe Id",
+            "description": "Id of an existing recipe.",
+            "examples": [
+              1
+            ]
+          },
+          "servings": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servings",
+            "description": "People to cook for. Defaults to the recipe's own servings.",
+            "examples": [
+              4
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "examples": [
+              "Friends coming over."
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "meal_type",
+          "recipe_id"
+        ],
+        "title": "MealPlanCreate",
+        "description": "Body for POST /api/v1/meal-plans."
+      },
+      "MealPlanList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MealPlanRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total entries matching the filters.",
+            "examples": [
+              5
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "examples": [
+              20
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "examples": [
+              0
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "MealPlanList",
+        "description": "Paginated list of meal plan entries."
+      },
+      "MealPlanRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "examples": [
+              1
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "meal_type": {
+            "$ref": "#/components/schemas/MealType"
+          },
+          "recipe_id": {
+            "type": "integer",
+            "title": "Recipe Id"
+          },
+          "recipe_title": {
+            "type": "string",
+            "title": "Recipe Title",
+            "examples": [
+              "Spaghetti Aglio e Olio"
+            ]
+          },
+          "servings": {
+            "type": "integer",
+            "title": "Servings",
+            "description": "Always filled in (recipe default if not sent)."
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "meal_type",
+          "recipe_id",
+          "recipe_title",
+          "servings",
+          "notes",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "MealPlanRead",
+        "description": "Meal plan entry as returned by the API."
+      },
+      "MealPlanUpdate": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Day of the meal (YYYY-MM-DD).",
+            "examples": [
+              "2026-12-01"
+            ]
+          },
+          "meal_type": {
+            "$ref": "#/components/schemas/MealType",
+            "examples": [
+              "dinner"
+            ]
+          },
+          "recipe_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Recipe Id",
+            "description": "Id of an existing recipe.",
+            "examples": [
+              1
+            ]
+          },
+          "servings": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servings",
+            "description": "People to cook for. Defaults to the recipe's own servings.",
+            "examples": [
+              4
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "examples": [
+              "Friends coming over."
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "meal_type",
+          "recipe_id"
+        ],
+        "title": "MealPlanUpdate",
+        "description": "Body for PUT /api/v1/meal-plans/{id} (full replace)."
+      },
+      "MealType": {
+        "type": "string",
+        "enum": [
+          "breakfast",
+          "lunch",
+          "dinner",
+          "snack"
+        ],
+        "title": "MealType",
+        "description": "Which meal of the day a recipe is planned for."
+      },
+      "RecipeCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "examples": [
+              "Spaghetti Aglio e Olio"
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "examples": [
+              "Fast pantry pasta."
+            ]
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions",
+            "examples": [
+              "Boil pasta. Fry garlic in oil. Toss together."
+            ]
+          },
+          "prep_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prep Minutes",
+            "examples": [
+              10
+            ]
+          },
+          "cook_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cook Minutes",
+            "examples": [
+              15
+            ]
+          },
+          "servings": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Servings",
+            "description": "How many people the recipe feeds.",
+            "default": 2,
+            "examples": [
+              2
+            ]
+          },
+          "difficulty": {
+            "$ref": "#/components/schemas/Difficulty",
+            "default": "easy",
+            "examples": [
+              "easy"
+            ]
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeIngredientIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Ingredients",
+            "description": "Ingredient lines; each ingredient at most once."
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "RecipeCreate",
+        "description": "Body for POST /api/v1/recipes."
+      },
+      "RecipeIngredientIn": {
+        "properties": {
+          "ingredient_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Ingredient Id",
+            "description": "Id of an existing ingredient.",
+            "examples": [
+              1
+            ]
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "examples": [
+              200
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Unit",
+            "examples": [
+              "g"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "ingredient_id",
+          "quantity",
+          "unit"
+        ],
+        "title": "RecipeIngredientIn",
+        "description": "One ingredient line inside a recipe request."
+      },
+      "RecipeIngredientOut": {
+        "properties": {
+          "ingredient_id": {
+            "type": "integer",
+            "title": "Ingredient Id",
+            "examples": [
+              1
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "examples": [
+              "Spaghetti"
+            ]
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity",
+            "examples": [
+              200
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "examples": [
+              "g"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "ingredient_id",
+          "name",
+          "quantity",
+          "unit"
+        ],
+        "title": "RecipeIngredientOut",
+        "description": "One ingredient line inside a recipe response (includes the name)."
+      },
+      "RecipeList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total recipes matching the filters.",
+            "examples": [
+              8
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "examples": [
+              20
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "examples": [
+              0
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "RecipeList",
+        "description": "Paginated list of recipes."
+      },
+      "RecipeRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "examples": [
+              1
+            ]
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "prep_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prep Minutes"
+          },
+          "cook_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cook Minutes"
+          },
+          "servings": {
+            "type": "integer",
+            "title": "Servings"
+          },
+          "difficulty": {
+            "$ref": "#/components/schemas/Difficulty"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeIngredientOut"
+            },
+            "type": "array",
+            "title": "Ingredients"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "instructions",
+          "prep_minutes",
+          "cook_minutes",
+          "servings",
+          "difficulty",
+          "ingredients",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RecipeRead",
+        "description": "Recipe as returned by the API."
+      },
+      "RecipeUpdate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "examples": [
+              "Spaghetti Aglio e Olio"
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "examples": [
+              "Fast pantry pasta."
+            ]
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions",
+            "examples": [
+              "Boil pasta. Fry garlic in oil. Toss together."
+            ]
+          },
+          "prep_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prep Minutes",
+            "examples": [
+              10
+            ]
+          },
+          "cook_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cook Minutes",
+            "examples": [
+              15
+            ]
+          },
+          "servings": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Servings",
+            "description": "How many people the recipe feeds.",
+            "default": 2,
+            "examples": [
+              2
+            ]
+          },
+          "difficulty": {
+            "$ref": "#/components/schemas/Difficulty",
+            "default": "easy",
+            "examples": [
+              "easy"
+            ]
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeIngredientIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Ingredients",
+            "description": "Ingredient lines; each ingredient at most once."
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "RecipeUpdate",
+        "description": "Body for PUT /api/v1/recipes/{id} (full replace, including ingredients)."
+      },
+      "ShoppingList": {
+        "properties": {
+          "date_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Date From"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Date To"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShoppingListItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date_from",
+          "date_to",
+          "items"
+        ],
+        "title": "ShoppingList",
+        "description": "Ingredients needed for every meal planned in a date range."
+      },
+      "ShoppingListItem": {
+        "properties": {
+          "ingredient_id": {
+            "type": "integer",
+            "title": "Ingredient Id",
+            "examples": [
+              1
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "examples": [
+              "Spaghetti"
+            ]
+          },
+          "category": {
+            "$ref": "#/components/schemas/IngredientCategory"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity",
+            "examples": [
+              600
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "examples": [
+              "g"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "ingredient_id",
+          "name",
+          "category",
+          "quantity",
+          "unit"
+        ],
+        "title": "ShoppingListItem",
+        "description": "One line of a shopping list: total amount of one ingredient in one unit."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Recipes",
+      "description": "The primary resource: recipes and their ingredient lines."
+    },
+    {
+      "name": "Ingredients",
+      "description": "Reusable ingredient catalogue used by recipes."
+    },
+    {
+      "name": "Meal plans",
+      "description": "Recipes scheduled on dates, plus the shopping list."
+    }
+  ]
+}
