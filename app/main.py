@@ -16,7 +16,7 @@ from .database import Base, engine, get_db
 from .errors import register_error_handlers
 from .routers import ingredients, meal_plans, recipes
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 
 
 @asynccontextmanager

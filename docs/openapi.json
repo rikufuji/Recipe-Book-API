@@ -3,7 +3,7 @@
   "info": {
     "title": "Recipe Book API",
     "description": "\nA RESTful API for keeping a personal recipe book: build an **ingredient**\ncatalogue, write **recipes** that use those ingredients, and schedule recipes\nin **meal plans**. A shopping list can be generated for any date range.\n\nAll endpoints live under **/api/v1** and exchange JSON.\n\n### Typical flow\n1. `POST /ingredients` for each ingredient you use.\n2. `POST /recipes` with `ingredients: [{ingredient_id, quantity, unit}]`.\n3. `POST /meal-plans` to schedule a recipe on a date.\n4. `GET /meal-plans/shopping-list?date_from=...&date_to=...` to shop.\n\n### Errors\nEvery error body has a `detail` message; validation errors add an `errors` list.\n* **400** - invalid input: `{\"detail\": \"Validation failed\", \"errors\": [{\"location\": \"body\", \"field\": \"title\", \"message\": \"Field required\"}]}`\n* **404** - `{\"detail\": \"Recipe with id 99 not found\"}`\n* **409** - conflict with existing data: `{\"detail\": \"Ingredient 3 is used by 2 recipe(s) and cannot be deleted\"}`\n",
-    "version": "1.0.1"
+    "version": "1.0.2"
   },
   "paths": {
     "/api/v1/recipes": {
