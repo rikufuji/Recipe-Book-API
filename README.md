@@ -1,4 +1,6 @@
 # Recipe Book API
+**Live API:** https://recipe-book-api-kcs7.onrender.com/docs
+
 
 A RESTful API (FastAPI + SQLite) for managing **ingredients**, **recipes** and **meal plans**, with full CRUD, filtering, pagination, a shopping-list generator, tests and OpenAPI documentation.
 
